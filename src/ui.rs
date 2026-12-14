@@ -151,6 +151,9 @@ pub struct App {
     auto_update: bool,
     guard_on: bool,
     skipped: HashSet<String>,
+    /// Running inside MasterSuite: the suite updates itself (and so this).
+    embedded: bool,
+    ask: Option<SuiteAsk>,
 }
 
 enum A {
@@ -185,8 +188,15 @@ const SETTINGS_GUARD: &str = "block_restarts";
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<ShotCfg>, updated: bool) -> App {
-        install_fonts(&cc.egui_ctx);
-        apply_style(&cc.egui_ctx);
+        Self::build(&cc.egui_ctx, shot, updated, false)
+    }
+    /// UpdateMaster inside MasterSuite's tab: no self-update (the suite updates itself and all its tools).
+    pub fn new_embedded(ctx: &egui::Context) -> App {
+        Self::build(ctx, None, false, true)
+    }
+    fn build(ctx: &egui::Context, shot: Option<ShotCfg>, updated: bool, embedded: bool) -> App {
+        install_fonts(ctx);
+        apply_style(ctx);
         let (tx, rx) = mpsc::channel();
         let mut a = App {
             page: Page::Overview,
@@ -218,10 +228,12 @@ impl App {
             up: Arc::new(Mutex::new(update::Status::Idle)),
             auto_update: update::auto_update(),
             guard_on: update::setting(SETTINGS_GUARD).map_or(true, |v| v != "0"),
+            embedded,
+            ask: None,
             skipped: update::setting("skipped").unwrap_or_default().split('|').filter(|s| !s.is_empty()).map(|s| s.to_string()).collect(),
         };
         a.refresh(&["basics", "apps", "wu", "dev"]);
-        if a.shot.is_none() && a.auto_update {
+        if a.shot.is_none() && a.auto_update && !a.embedded {
             a.check_update();
         }
         if updated {
@@ -2186,6 +2198,10 @@ fn settings_page(ui: &mut Ui, app: &App, acts: &mut Vec<A>) {
             card(ui, CARD, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(egui::RichText::new("UpdateMaster's own updates").font(fsb(16.0)).color(TEXT));
+                if app.embedded {
+                    ui.label(egui::RichText::new(format!("UpdateMaster {} is part of MasterSuite, which keeps itself and all its tools up to date (MasterSuite > Settings).", update::VERSION)).font(f(13.5)).color(SUB));
+                    return;
+                }
                 ui.label(egui::RichText::new(format!("You have UpdateMaster {}. New versions come from github.com/{} once published there; they're checked against their published fingerprint (SHA-256) and install the next time you open UpdateMaster.", update::VERSION, update::REPO)).font(f(13.5)).color(SUB));
                 ui.add_space(8.0);
                 let st = app.up_status();
@@ -2231,4 +2247,45 @@ fn settings_page(ui: &mut Ui, app: &App, acts: &mut Vec<A>) {
             });
         });
     });
+}
+
+// ---------- inside MasterSuite ----------
+/// What an app inside MasterSuite asks the suite to do (the suite checks nothing else is busy first).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SuiteAsk {
+    RestartAsAdmin,
+}
+
+impl App {
+    /// Make this app's colours the active ones (when its tab is shown).
+    pub fn activate(&self, ctx: &egui::Context) {
+        apply_style(ctx);
+    }
+    /// Keep background work moving while another tab is shown.
+    pub fn background(&mut self, ctx: &egui::Context) {
+        self.poll(ctx);
+    }
+    /// What it's in the middle of, if anything (closing or restarting must wait).
+    pub fn busy_reason(&self) -> Option<String> {
+        if self.busy() {
+            let (done, total) = self.jobs.lock().map(|j| (j.list.iter().filter(|x| !matches!(x.st, JobSt::Queued | JobSt::Running)).count(), j.list.len())).unwrap_or((0, 0));
+            Some(format!("installing updates ({done} of {total})"))
+        } else {
+            None
+        }
+    }
+    /// Why Windows needs a restart to finish installing updates.
+    pub fn restart_needed(&self) -> Option<String> {
+        let ours = self.jobs.lock().map(|j| j.restart).unwrap_or(false);
+        if ours {
+            Some("updates installed this session".into())
+        } else if wu::restart_pending() {
+            Some("Windows updates are waiting for a restart".into())
+        } else {
+            None
+        }
+    }
+    pub fn take_ask(&mut self) -> Option<SuiteAsk> {
+        self.ask.take()
+    }
 }

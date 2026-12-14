@@ -2027,7 +2027,7 @@ checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 
 [[package]]
 name = "updatemaster"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "eframe",
  "png 0.17.16",
@@ -2037,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "updatemaster-setup"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "eframe",
  "winreg",

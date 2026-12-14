@@ -2,9 +2,18 @@
 
 **Keeps your whole Windows PC up to date and healthy, safely.** Apps, Windows, drivers, graphics drivers, your mouse / keyboard / headset firmware, the BIOS and programmer tools, all in one place. Nothing installs without you seeing the list first.
 
-From the makers of [SpaceMaster](https://github.com/OrionVW42/SpaceMaster) (safe disk cleaner) and [FrameMaster](https://github.com/OrionVW42/FrameMaster) (safe gaming tune-up).
-
 ![Overview](docs/screenshots/overview.png)
+
+## The Master family
+
+All free and open source, all made the same careful way. **[MasterSuite](https://github.com/OrionVW42/MasterSuite)** has every tool in one app, a tab each.
+
+| App | What it does |
+|---|---|
+| [MasterSuite](https://github.com/OrionVW42/MasterSuite) | All of the tools below in one app, a tab each. Each tool only runs when you start it. |
+| [SpaceMaster](https://github.com/OrionVW42/SpaceMaster) | Safe disk space cleaner |
+| [FrameMaster](https://github.com/OrionVW42/FrameMaster) | Safe gaming tune-up |
+| **UpdateMaster** (this one) | Keeps your whole PC up to date and healthy |
 
 ## Download
 
@@ -13,7 +22,7 @@ Get the latest version from **[Releases](https://github.com/OrionVW42/UpdateMast
 | File | What it is |
 |---|---|
 | `UpdateMaster.exe` | **Standalone.** Double-click and go, nothing gets installed. |
-| `UpdateMasterSetup.exe` | **Installer.** Installs for your Windows account only (no admin prompt), adds Start menu and Desktop shortcuts, and can be removed from Settings > Apps. Silent install: `UpdateMasterSetup.exe /S` |
+| `UpdateMasterSetup.exe` | **Installer.** Installs for your Windows account only (no admin prompt), adds Start menu and Desktop shortcuts, and can be removed from Settings > Apps. The installer opens the app only when you press Finish. Silent install: `UpdateMasterSetup.exe /S` |
 
 Works on Windows 10 and 11. UpdateMaster **updates itself** from this repository's Releases (each download is checked against its published SHA-256 fingerprint).
 

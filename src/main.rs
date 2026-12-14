@@ -1,22 +1,8 @@
 #![windows_subsystem = "windows"]
 //! UpdateMaster: keeps a whole Windows PC up to date and healthy, safely. Apps through winget, Windows and
 //! drivers through Windows Update, graphics drivers / BIOS / device firmware through the makers' own apps.
-mod catalog;
-mod check;
-mod com;
-mod dev;
-mod devices;
-mod health;
-mod history;
-mod nvidia;
-mod proc;
-mod sys;
-mod theme;
-mod ui;
-mod update;
-mod win;
-mod winget;
-mod wu;
+#[allow(unused_imports)]
+use updatemaster::*;
 
 use eframe::egui;
 use std::sync::Arc;
@@ -57,44 +43,6 @@ fn page_from(name: &str) -> ui::Page {
     }
 }
 
-/// The administrator half of installing Windows updates: reads the update ids from `job`, installs them one
-/// at a time and writes progress lines to `job.out` for the normal copy of UpdateMaster to show.
-fn wu_install(job: &str) -> i32 {
-    let out_path = format!("{job}.out");
-    let txt = std::fs::read_to_string(job).unwrap_or_default();
-    let mut restore = false;
-    let mut ids = Vec::new();
-    for l in txt.lines().map(|l| l.trim()).filter(|l| !l.is_empty()) {
-        if l == "RESTORE" {
-            restore = true;
-        } else if l.len() <= 64 && l.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-            ids.push(l.to_string());
-        }
-    }
-    let file = std::fs::OpenOptions::new().create(true).append(true).open(&out_path);
-    let Ok(mut file) = file else { return 2 };
-    let mut write = |s: &str| {
-        use std::io::Write;
-        let _ = file.write_all(format!("{s}\n").as_bytes());
-        let _ = file.flush();
-    };
-    if restore {
-        match sys::restore_point("Before UpdateMaster driver / firmware updates") {
-            Ok(()) => write("RESTORE ok"),
-            Err(e) => write(&format!("RESTORE fail {e}")),
-        }
-    }
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| wu::install(&ids, &mut write))) {
-        Ok(Ok(())) => 0,
-        Ok(Err(e)) => {
-            for id in &ids {
-                write(&format!("FAIL {id} {e}"));
-            }
-            1
-        }
-        Err(_) => 1,
-    }
-}
 
 /// Removes the installed copy (its history and settings in %LocalAppData%\UpdateMaster go too).
 fn uninstall(quiet: bool) {
@@ -132,7 +80,7 @@ fn main() {
     }));
     let args: Vec<String> = std::env::args().collect();
     if args.len() >= 3 && args[1] == "--wu-install" {
-        std::process::exit(wu_install(&args[2]));
+        std::process::exit(updatemaster::wu_install(&args[2]));
     }
     if args.len() >= 3 && args[1] == "--selftest" {
         let ok = check::self_test(&args[2]);

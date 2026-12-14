@@ -1,8 +1,12 @@
 [package]
 name = "updatemaster"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2021"
 description = "UpdateMaster - keeps your whole PC up to date, safely"
+
+[lib]
+name = "updatemaster"
+path = "src/lib.rs"
 
 [[bin]]
 name = "UpdateMaster"

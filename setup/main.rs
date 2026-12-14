@@ -13,8 +13,8 @@ const CARD: Color32 = Color32::from_rgb(16, 21, 33);
 const LINE: Color32 = Color32::from_rgb(30, 38, 56);
 const TEXT: Color32 = Color32::from_rgb(232, 236, 245);
 const SUB: Color32 = Color32::from_rgb(170, 178, 196);
-const ACCENT: Color32 = Color32::from_rgb(255, 84, 132);
-const ACCENT2: Color32 = Color32::from_rgb(139, 108, 255);
+const ACCENT: Color32 = Color32::from_rgb(168, 132, 255);
+const ACCENT2: Color32 = Color32::from_rgb(56, 189, 248);
 const SAFE: Color32 = Color32::from_rgb(52, 211, 153);
 const OPT: Color32 = Color32::from_rgb(251, 191, 36);
 const DANGER: Color32 = Color32::from_rgb(248, 113, 113);
@@ -99,7 +99,7 @@ fn app_running() -> bool {
     }
 }
 
-fn do_install(desktop: bool, run: bool) -> Result<String, String> {
+fn do_install(desktop: bool) -> Result<String, String> {
     let dir = install_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let exe = format!("{dir}\\UpdateMaster.exe");
@@ -127,15 +127,14 @@ fn do_install(desktop: bool, run: bool) -> Result<String, String> {
     let _ = k.set_value("NoModify", &1u32);
     let _ = k.set_value("NoRepair", &1u32);
     let _ = k.set_value("EstimatedSize", &((APP.len() / 1024) as u32));
-    if run {
-        unsafe { ShellExecuteW(0, w("open").as_ptr(), w(&exe).as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
-    }
     Ok(exe)
 }
 
 struct Setup {
     desktop: bool,
     launch: bool,
+    /// The installed program, opened when Finish is pressed (if "open" is ticked) - never before.
+    exe: Option<String>,
     note: (String, Color32),
     done: bool,
 }
@@ -191,7 +190,7 @@ fn btn(ui: &mut egui::Ui, label: &str, primary: bool) -> bool {
     if primary {
         p.rect_filled(r.expand(3.0), Rounding::same(23.0), ACCENT.gamma_multiply(if hov { 0.25 } else { 0.12 }));
         p.rect_filled(r, Rounding::same(20.0), ACCENT);
-        p.text(r.center(), Align2::CENTER_CENTER, label, font, Color32::from_rgb(40, 4, 16));
+        p.text(r.center(), Align2::CENTER_CENTER, label, font, Color32::from_rgb(22, 10, 48));
     } else {
         p.rect_filled(r, Rounding::same(20.0), if hov { Color32::from_rgb(22, 29, 45) } else { CARD });
         p.rect_stroke(r, Rounding::same(20.0), Stroke::new(1.0, LINE));
@@ -221,7 +220,7 @@ impl eframe::App for Setup {
             ui.add_space(16.0);
             let en = !self.done;
             check(ui, &mut self.desktop, "Add a shortcut to the Desktop", en);
-            check(ui, &mut self.launch, "Open UpdateMaster when done", en);
+            check(ui, &mut self.launch, "Open UpdateMaster when I press Finish", true);
             ui.add_space(10.0);
             ui.label(egui::RichText::new(&self.note.0).font(FontId::proportional(12.5)).color(self.note.1));
             let br = Rect::from_min_max(Pos2::new(full.left(), full.bottom() - 44.0), full.max);
@@ -229,6 +228,11 @@ impl eframe::App for Setup {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.done {
                         if btn(ui, "Finish", true) {
+                            if self.launch {
+                                if let Some(exe) = &self.exe {
+                                    unsafe { ShellExecuteW(0, w("open").as_ptr(), w(exe).as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
+                                }
+                            }
                             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                         }
                     } else {
@@ -236,9 +240,10 @@ impl eframe::App for Setup {
                             if app_running() {
                                 self.note = ("UpdateMaster is running. Close it, then press Install again.".into(), OPT);
                             } else {
-                                match do_install(self.desktop, self.launch) {
-                                    Ok(_) => {
-                                        self.note = ("Installed. You'll find UpdateMaster in the Start menu.".into(), SAFE);
+                                match do_install(self.desktop) {
+                                    Ok(exe) => {
+                                        self.exe = Some(exe);
+                                        self.note = ("Installed. You'll find UpdateMaster in the Start menu. Press Finish to close this window.".into(), SAFE);
                                         self.done = true;
                                     }
                                     Err(e) => self.note = (format!("Could not install: {e}"), DANGER),
@@ -259,7 +264,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "/S" || a == "/silent") {
         // unattended install, no window
-        std::process::exit(if do_install(true, false).is_ok() { 0 } else { 1 });
+        std::process::exit(if do_install(true).is_ok() { 0 } else { 1 });
     }
     let opts = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("UpdateMaster Setup").with_inner_size([540.0, 420.0]).with_resizable(false),
@@ -273,7 +278,7 @@ fn main() {
         Box::new(move |cc| {
             fonts(&cc.egui_ctx);
             cc.egui_ctx.set_visuals(egui::Visuals::dark());
-            Ok(Box::new(Setup { desktop: true, launch: true, note, done: false }))
+            Ok(Box::new(Setup { desktop: true, launch: true, exe: None, note, done: false }))
         }),
     );
 }
